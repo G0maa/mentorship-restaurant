@@ -1,15 +1,22 @@
 package com.mentorship.restaurant.order;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.mentorship.restaurant.support.OrderEndpointTestSupport;
+import com.mentorship.restaurant.support.QueryCounter;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class ViewOrderHistoryEndpointTest extends OrderEndpointTestSupport {
   private static final long OTHER_CUSTOMER = 2L;
+  private static final long EXPECTED_STATEMENTS = 4;
+
+  @Autowired private QueryCounter queries;
 
   private static final OffsetDateTime EARLY =
       OffsetDateTime.of(2026, 9, 1, 9, 0, 0, 0, ZoneOffset.UTC);
@@ -290,5 +297,34 @@ class ViewOrderHistoryEndpointTest extends OrderEndpointTestSupport {
       throw new IllegalStateException("Incomplete next_cursor in " + json);
     }
     return new String[] {ts.group(1), id.group(1)};
+  }
+
+  @Test
+  void runsTheSameQueriesForFiveOrdersAsForOne() {
+    OffsetDateTime now = OffsetDateTime.now();
+    for (int i = 0; i < 5; i++) {
+      long orderId = seedOrderFor(CUSTOMER, now.minusMinutes(i));
+      seedOrderLine(orderId, KOFTA, 1);
+    }
+
+    long one = statementsForListing(1);
+    long many = statementsForListing(5);
+
+    assertThat(many).isEqualTo(one);
+    assertThat(one).isEqualTo(EXPECTED_STATEMENTS);
+  }
+
+  private long statementsForListing(int limit) {
+    return queries.statementsDuring(
+        () ->
+            asCustomer(CUSTOMER)
+                .get()
+                .uri("/api/v1/orders?limit={limit}", limit)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.orders.length()")
+                .isEqualTo(limit));
   }
 }

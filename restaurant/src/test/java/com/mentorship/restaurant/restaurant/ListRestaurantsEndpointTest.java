@@ -2,11 +2,17 @@ package com.mentorship.restaurant.restaurant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.mentorship.restaurant.support.QueryCounter;
 import com.mentorship.restaurant.support.RestaurantEndpointTestSupport;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class ListRestaurantsEndpointTest extends RestaurantEndpointTestSupport {
+
+  private static final long EXPECTED_STATEMENTS = 2;
+
+  @Autowired private QueryCounter queries;
 
   @Override
   protected String emailPrefix() {
@@ -167,5 +173,32 @@ class ListRestaurantsEndpointTest extends RestaurantEndpointTestSupport {
         .isEqualTo(baseline + 1)
         .jsonPath("$.content[*].restaurant_id")
         .value(List.class, ids -> assertThat(asLongs(ids)).contains(kept).doesNotContain(deleted));
+  }
+
+  @Test
+  void runsTheSameQueriesForFiveRestaurantsAsForOne() {
+    for (int i = 0; i < 5; i++) {
+      insertRestaurant("Counted Kitchen " + i, email("counted" + i), true);
+    }
+
+    long one = statementsForPage(1);
+    long many = statementsForPage(5);
+
+    assertThat(many).isEqualTo(one);
+    assertThat(one).isEqualTo(EXPECTED_STATEMENTS);
+  }
+
+  private long statementsForPage(int size) {
+    return queries.statementsDuring(
+        () ->
+            client
+                .get()
+                .uri("/api/v1/restaurants?size={size}", size)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.content.length()")
+                .isEqualTo(size));
   }
 }

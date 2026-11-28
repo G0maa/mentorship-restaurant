@@ -1,7 +1,11 @@
 package com.mentorship.restaurant.order;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.mentorship.restaurant.support.OrderEndpointTestSupport;
+import com.mentorship.restaurant.support.QueryCounter;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Pins view-order as it behaves today, ahead of the #84 refactor. Assertions tagged "#82" record
@@ -10,6 +14,9 @@ import org.junit.jupiter.api.Test;
 class ViewOrderEndpointTest extends OrderEndpointTestSupport {
 
   private static final String ORDER = "/api/v1/orders/{id}";
+  private static final long EXPECTED_STATEMENTS = 5;
+
+  @Autowired private QueryCounter queries;
 
   @Test
   void returnsTheOrderWithItsLines() {
@@ -84,5 +91,35 @@ class ViewOrderEndpointTest extends OrderEndpointTestSupport {
   @Test
   void refusesAnUnknownOrder() {
     asCustomer(CUSTOMER).get().uri(ORDER, 999999L).exchange().expectStatus().isNotFound();
+  }
+
+  @Test
+  void runsTheSameQueriesForThreeLinesAsForOne() {
+    long small = seedOrder("PLACED");
+    seedOrderLine(small, KOFTA, 1);
+    long large = seedOrder("PLACED");
+    seedOrderLine(large, 1L, 1);
+    seedOrderLine(large, 2L, 1);
+    seedOrderLine(large, 3L, 1);
+
+    long one = statementsForViewing(small, 1);
+    long many = statementsForViewing(large, 3);
+
+    assertThat(many).isEqualTo(one);
+    assertThat(one).isEqualTo(EXPECTED_STATEMENTS);
+  }
+
+  private long statementsForViewing(long orderId, int lines) {
+    return queries.statementsDuring(
+        () ->
+            asCustomer(CUSTOMER)
+                .get()
+                .uri(ORDER, orderId)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.order_items.length()")
+                .isEqualTo(lines));
   }
 }
