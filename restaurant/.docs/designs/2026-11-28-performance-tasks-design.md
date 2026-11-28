@@ -94,15 +94,15 @@ One PR at a time, in this order: PR 1, PR 2, PR 3, PR 4, PR 6, then PR 5 if want
 ### PR 2: Seed and JMeter load test (#133)
 
 - `restaurant/perf/seed/seed.sql` and the perf-database steps above.
-- `restaurant/perf/jmeter/setup-keycloak.sh`: uses `kcadm.sh` inside the Keycloak container to create the `restaurant-loadtest` client (public, direct access grants on) and ~50 load-test users with a known password and verified emails. Idempotent: running it twice changes nothing.
+- `restaurant/perf/jmeter/setup-keycloak.sh`: uses `kcadm.sh` inside the Keycloak container to create the `restaurant-loadtest` client (public, direct access grants on) and 500 load-test users with a known password and verified emails, one per JMeter thread: a customer has one cart, so threads sharing a user would collide on it and measure the test plan instead of the application. Idempotent: running it twice changes nothing.
 - On their first request the load-test users become customers through the existing sign-up path. That needs the load-test client in `app.security.sign-up-clients`, set through the environment for the perf run only (`APP_SECURITY_SIGN_UP_CLIENTS=restaurant-swagger,restaurant-loadtest`). The committed default doesn't change.
-- **Plan 1, `login.jmx`:** 500 threads, 2 loops each (1000 requests), against Keycloak's token endpoint with the password grant, cycling through the load-test users from a CSV.
+- **Plan 1, `login.jmx`:** 500 threads, 2 loops each (1000 requests), against Keycloak's token endpoint with the password grant, thread *n* logging in as load-test user *n*.
 - **Plan 2, `cart-order.jmx`:**
   - A setUp thread group logs each load-test user in, makes the sign-up request and creates an address.
   - The main thread group, 500 threads × 2 loops, runs add to cart → place order with `CASH_ON_DELIVERY`. Each iteration adds an item the cart doesn't already hold, so `CartItemAlreadyExistsException` isn't hit by design.
   - It also reads order history and the dashboard once PR 6 exists. PR 6 adds that request to the plan. This is the part the million rows affect; the three named flows mostly don't read large tables.
 - The script also creates one restaurant-owner load-test user with the `RESTAURANT_OWNER` realm role, for PR 6's dashboard request. A token with a kitchen permission is never signed up automatically, so the script sets that user's Keycloak id as `user_keycloak_id` on one seeded restaurant owner's `users` row in `restaurant_perf`.
-- Run with the JMeter Docker image in non-GUI mode. The `.jmx` files, scripts and CSV are committed. The `.jtl` and HTML report are gitignored.
+- Run with the JMeter Docker image in non-GUI mode. The `.jmx` files and scripts are committed. The menu-item CSV the cart plan reads is generated from `restaurant_perf` (the seed's ids come from identity columns), and it, the `.jtl` and the HTML report are gitignored.
 - During the run, record Actuator readings: `http.server.requests` per endpoint, and `hikaricp.connections.active` and `.pending`.
 - `RESULTS.md`, per plan: throughput, average/p90/p99 latency, error rate with the main error causes, and the Actuator readings. Also the caveat that login means Keycloak's password grant.
 

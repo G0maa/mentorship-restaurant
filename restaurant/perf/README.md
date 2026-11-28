@@ -46,16 +46,6 @@ What it adds, all with generated ids:
 
 None of these users can log in. The 500 `PLACED` orders are rejected by the stale-order job once the application has run past its cutoff; reseed if you need them.
 
-## Reset
-
-Stop the application, then:
-
-```bash
-docker exec restaurant-postgres psql -U postgres -c 'DROP DATABASE restaurant_perf'
-```
-
-and start again from step 1. Keycloak lives in the `restaurant` database and is unaffected.
-
 ## Keycloak setup
 
 ```bash
@@ -98,3 +88,13 @@ Each plan runs 500 threads × 2 loops, started within one second, with thread *n
   A setUp group (500 threads, 30 s ramp-up) logs each user in, makes their first request, which signs them up, and adds an address. Then the main group logs in once per thread, and each loop adds one item to the cart, places a cash-on-delivery order and reads the order history. Each thread orders from one restaurant (about five threads per restaurant) and adds a different item on each loop. A failed order leaves its item in the cart, and the next loop's add then neither duplicates it nor mixes restaurants.
 
 Actuator's request counts accumulate from startup. Restart the application before a run you want to record.
+
+## Reset
+
+Stop the application, then:
+
+```bash
+docker exec restaurant-postgres psql -U postgres -c 'DROP DATABASE restaurant_perf'
+```
+
+and start again from step 1. Keycloak lives in the `restaurant` database, so the load-test client and users survive; run `perf/jmeter/setup-keycloak.sh` again to link the owner to the new seed.
