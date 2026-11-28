@@ -221,6 +221,8 @@ insert into order_items (order_item_name, order_item_price, menu_item_id, order_
 | 20 | 804 / 1549 | 680 / 1419 | 528 / 1219 | 0% | 20 | 176 |
 | 10 (repeat) | 766 / 1322 | 698 / 1326 | 571 / 1149 | 0% | 10 | 189 |
 
+JMeter's report of the repeat 10-connection run: [`perf/reports/cart-order.pdf`](reports/cart-order.pdf). The other runs' reports, and the original load test's, were not kept.
+
 **Reading:** the two 10-connection runs differ by 175 ms on add to cart, more than any pool size moved it. Against the worse of them, 20 connections cut add to cart by 15% and place order by 9%, and against the better one 20 is slower on add to cart. Every size filled its pool and still left 176–189 requests waiting. So the pool is not the limit at this load. The likeliest limit is the CPU that Postgres, Keycloak, the application and JMeter share, though CPU was not sampled. More connections would then only move the queue from Hikari into Postgres. The login phase also varied (mean 984 ms in the first 10-connection run against 2,038–2,380 ms in the others), which changes how logins overlap the cart phase and may explain why the first run is the worse 10-run.
 
 **Recommendation:** keep the default of 10; nothing is changed. The bar for changing it was a ≥ 20% cut in both add-to-cart and place-order means against the worse 10-connection run, with no errors. Whatever the size, keep it at about 8 or above: the dashboard's 3-thread executor holds up to 3 connections plus its callers' overflow (4 measured in [Restaurant dashboard](#restaurant-dashboard-137)), and a smaller pool would let the dashboard crowd out carts and orders.
