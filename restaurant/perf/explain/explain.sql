@@ -2,7 +2,9 @@ select current_database() = 'restaurant_perf' as ok \gset
 \if :ok
 \else
   \echo 'refusing: run against restaurant_perf'
+  \set ON_ERROR_STOP on
   select 1/0;
+  \quit
 \endif
 
 select restaurant_id as restaurant_id from orders group by restaurant_id order by count(*) desc limit 1 \gset

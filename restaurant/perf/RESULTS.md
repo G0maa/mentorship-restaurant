@@ -59,6 +59,8 @@ The history query already used its index, so nothing changed (the difference is 
 
 The active-order check still reads all 10,015 of the restaurant's rows through the index, because it has no active orders (so `LIMIT 1` never stops early) and the status is filtered on the heap. It is about 12x faster, not constant-time; an index on `(restaurant_id, order_status)` would fix that if it ever matters.
 
+The plan excerpts below are trimmed to the nodes that matter; the full output is in `perf/explain/out/`.
+
 <details><summary>Stale orders, before and after</summary>
 
 ```text
@@ -92,6 +94,7 @@ Execution Time: 36.013 ms
 
 ```text
 Bitmap Heap Scan on orders o1_0  (actual time=3.033..3.033 rows=0 loops=1)
+  Filter: ((order_status)::text = ANY ('{PLACED,ACCEPTED,PREPARING,READY_FOR_PICKUP,PICKED_UP}'::text[]))
   Rows Removed by Filter: 10015
   Buffers: shared hit=694
   ->  Bitmap Index Scan on idx_orders_restaurant_created  (actual time=0.367..0.367 rows=10060 loops=1)
