@@ -2,6 +2,8 @@
 
 **Access:** a bearer token with `order.read`.
 
+Issue [#137](https://github.com/msmohammed0077-cmd/mentorship-restaurant/issues/137).
+
 Let a restaurant owner see how their restaurant is doing over the current day, week, month or year:
 orders by status, revenue and customer ratings.
 
@@ -72,10 +74,12 @@ Authorization: Bearer <token>
 Errors:
 
 - **400** `restaurantId is required` when `restaurantId` is missing.
+- **400** `restaurantId is not a valid value` when `restaurantId` is not a number.
 - **400** `period is not a valid value` when `period` is not one of the four values.
 - **403** `Access denied` when the token lacks `order.read`.
 - **403** `Restaurant belongs to another owner` when the caller does not own the restaurant. This
-  includes a customer's token.
+  includes a customer's token. A restaurant that does not exist gets the same 403, because the
+  ownership check does not reveal whether a restaurant exists.
 
 ## Main Success Scenario
 
@@ -88,9 +92,10 @@ Errors:
 ## Exception Flows
 
 - **`restaurantId` missing:** 400.
+- **`restaurantId` not a number:** 400 "restaurantId is not a valid value".
 - **`period` not one of the four values:** 400.
 - **Token lacks `order.read`:** 403 "Access denied".
-- **Restaurant not owned by the caller:** 403 "Restaurant belongs to another owner".
+- **Restaurant not owned by the caller, or not existing:** 403 "Restaurant belongs to another owner".
 - **Restaurant with no orders or ratings:** 200 with zeros, and `average_rating` null.
 
 ## Diagram

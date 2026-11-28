@@ -5,6 +5,16 @@
 set -euo pipefail
 
 PLAN=$1; shift
+if [ "$PLAN" = dashboard ]; then
+  restaurant_arg=0
+  for arg in "$@"; do
+    case $arg in -JrestaurantId=*) restaurant_arg=1 ;; esac
+  done
+  if [ "$restaurant_arg" -eq 0 ]; then
+    echo "dashboard needs -JrestaurantId=<id>; see perf/README.md" >&2
+    exit 1
+  fi
+fi
 DIR=$(cd "$(dirname "$0")" && pwd)
 OUT=$DIR/out/$PLAN
 

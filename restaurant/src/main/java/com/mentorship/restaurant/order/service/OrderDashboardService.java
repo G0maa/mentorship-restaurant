@@ -30,8 +30,7 @@ public class OrderDashboardService {
   private final ZoneId zone;
   private final boolean parallel;
 
-  // Hand-written: Lombok drops @Qualifier from generated parameters, and Boot defines its own
-  // application task executor too.
+  // Hand-written: Lombok drops @Qualifier from generated parameters, and the scheduler's task scheduler is an Executor too.
   public OrderDashboardService(
       RestaurantService restaurantService,
       OrderRepository orderRepository,
