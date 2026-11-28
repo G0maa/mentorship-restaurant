@@ -44,3 +44,65 @@ No request failed. That says nothing yet about lost stock updates: stock is 1,00
 | `GET /api/v1/orders` | 1000 | 355 ms | 1831 ms |
 
 `hikaricp.connections.active` peaked at **10**, which is the default pool size, and `hikaricp.connections.pending` at **189**. So the pool is the bottleneck: at peak, nearly 200 requests were waiting for a connection rather than working. In a 5-thread trial run the same endpoints averaged 17–26 ms (add to cart 17 ms, place order 26 ms, order history 17 ms). Order history reads one customer's few orders through the existing `(customer_id, order_created_at)` index, so its 355 ms is waiting for a connection, not the million-row table. Sizing the pool is left to the optional query-performance PR (see the design's PR 5).
+
+## Indexes and query config (#134)
+
+**Setup:** same machine and database as the load test (`restaurant_perf`, about 1.0M orders), application stopped, `perf/explain/explain.sql` run with the second of two runs of each query kept. "Warm" means only that: the table is larger than `shared_buffers`, so the before plans still show pages read from the OS cache (`read=`). The script picked the inputs: restaurant 5 (10,015 orders, the most) and customer 6114 (100 orders, the most). The stale section runs on 1,000 temporary `PLACED` rows (the auto-reject job empties the real ones), rolled back afterwards, so before and after saw identical data. After: V19 applied, `ANALYZE orders` run.
+
+| Query | Before: scan | Before: time | Before: buffers | After: scan | After: time | After: buffers |
+|---|---|---|---|---|---|---|
+| Stale `PLACED` orders (auto-reject job) | Parallel Seq Scan | 42.6 ms | hit 12,398, read 11,419 | Index Scan `idx_orders_placed_created` | 0.30 ms | hit 921 |
+| Restaurant active-order check | Parallel Seq Scan | 36.0 ms | hit 12,596, read 11,227 | Bitmap Index Scan `idx_orders_restaurant_created` | 3.0 ms | hit 694 |
+| Customer order history, first page | Index Scan `idx_orders_customer_created` | 0.063 ms | hit 36 | unchanged | 0.078 ms | hit 36 |
+
+The history query already used its index, so nothing changed (the difference is noise).
+
+The active-order check still reads all 10,015 of the restaurant's rows through the index, because it has no active orders (so `LIMIT 1` never stops early) and the status is filtered on the heap. It is about 12x faster, not constant-time; an index on `(restaurant_id, order_status)` would fix that if it ever matters.
+
+The plan excerpts below are trimmed to the nodes that matter; the full output is in `perf/explain/out/`.
+
+<details><summary>Stale orders, before and after</summary>
+
+```text
+Gather  (actual time=0.362..42.522 rows=1000 loops=1)
+  Buffers: shared hit=12398 read=11419
+  ->  Parallel Seq Scan on orders o1_0  (actual time=8.258..35.340 rows=333 loops=3)
+        Filter: (order_status = 'PLACED' AND order_created_at < (now() - '00:15:00'::interval))
+        Rows Removed by Filter: 333337
+Execution Time: 42.565 ms
+```
+
+```text
+Index Scan using idx_orders_placed_created on orders o1_0  (actual time=0.006..0.265 rows=1000 loops=1)
+  Index Cond: (order_created_at < (now() - '00:15:00'::interval))
+  Buffers: shared hit=921
+Execution Time: 0.299 ms
+```
+</details>
+
+<details><summary>Restaurant active-order check, before and after</summary>
+
+```text
+Limit  (actual time=30.797..36.003 rows=0 loops=1)
+  ->  Gather  (actual rows=0 loops=1)
+        Buffers: shared hit=12596 read=11227
+        ->  Parallel Seq Scan on orders o1_0  (actual time=28.893..28.893 rows=0 loops=3)
+              Filter: (restaurant_id = 5 AND order_status = ANY ('{PLACED,ACCEPTED,PREPARING,READY_FOR_PICKUP,PICKED_UP}'))
+              Rows Removed by Filter: 333670
+Execution Time: 36.013 ms
+```
+
+```text
+Bitmap Heap Scan on orders o1_0  (actual time=3.033..3.033 rows=0 loops=1)
+  Filter: ((order_status)::text = ANY ('{PLACED,ACCEPTED,PREPARING,READY_FOR_PICKUP,PICKED_UP}'::text[]))
+  Rows Removed by Filter: 10015
+  Buffers: shared hit=694
+  ->  Bitmap Index Scan on idx_orders_restaurant_created  (actual time=0.367..0.367 rows=10060 loops=1)
+        Index Cond: (restaurant_id = 5)
+Execution Time: 3.043 ms
+```
+</details>
+
+**Query config:** SQL logging (`show-sql`, `format_sql`) is now on only for the local, dev and docker profiles. Queries slower than 100 ms are logged on every profile, category `org.hibernate.SQL_SLOW`.
+
+**Write cost:** every order insert and status change now maintains two more indexes (the partial one only when a row enters or leaves `PLACED`). Not measured here.

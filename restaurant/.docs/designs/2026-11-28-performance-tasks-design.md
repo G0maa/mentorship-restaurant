@@ -111,8 +111,8 @@ One PR at a time, in this order: PR 1, PR 2, PR 3, PR 4, PR 6, then PR 5 if want
 - One migration (next free `V` number at merge time):
   - `orders (restaurant_id, order_created_at)`, for delete-restaurant's active-order check and the dashboard. `orders.restaurant_id` has no index today.
   - A partial index `orders (order_created_at) WHERE order_status = 'PLACED'`, for `findStalePlacedOrderIds`.
-- `spring.jpa.show-sql` and `format_sql` move from `application.properties` to `application-local.properties`.
-- Slow-query logging: `hibernate.session.events.log.LOG_QUERIES_SLOWER_THAN_MS=100`.
+- `spring.jpa.show-sql` and `format_sql` move from `application.properties` to `application-local.properties` (which `dev` imports) and `application-docker.properties`, which does not import local.
+- Slow-query logging: `hibernate.log_slow_query=100` (Hibernate 7's name for it; logged at `INFO` on `org.hibernate.SQL_SLOW`).
 - `RESULTS.md`: `EXPLAIN (ANALYZE, BUFFERS)` before and after on the perf database for the stale-order query and the restaurant active-order check, plus the order-history query to show its existing index is used.
 
 ### PR 4: Query-count tests (#134, part 2; exit point 2)

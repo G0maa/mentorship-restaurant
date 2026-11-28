@@ -89,6 +89,18 @@ Each plan runs 500 threads × 2 loops, started within one second, with thread *n
 
 Actuator's request counts accumulate from startup. Restart the application before a run you want to record.
 
+## Query plans
+
+`perf/explain/explain.sql` runs `EXPLAIN (ANALYZE, BUFFERS)` twice (keep the second, warm-cache run) for the three order queries the indexes serve: the stale `PLACED` orders the auto-reject job scans, the restaurant active-order check, and a customer's first page of order history. It picks the restaurant and customer with the most orders itself, and refuses to run against any database but `restaurant_perf`.
+
+```bash
+mkdir -p perf/explain/out && docker exec -i restaurant-postgres psql -U postgres -d restaurant_perf -v ON_ERROR_STOP=1 < perf/explain/explain.sql > perf/explain/out/before.txt
+```
+
+To capture the "after" plans, start the application once so V19 creates the indexes, stop it, run `docker exec restaurant-postgres psql -U postgres -d restaurant_perf -c 'ANALYZE orders'`, then rerun the command above with `after.txt` as the output file.
+
+Stop the application first: its stale-order job and connection pool disturb the timings. The stale section first `UPDATE`s 1,000 `DELIVERED` orders to `PLACED` so the plan has rows to find; that runs inside a transaction that is rolled back, so the data is unchanged.
+
 ## Reset
 
 Stop the application, then:
