@@ -20,6 +20,8 @@ Keycloak answered every request, but 500 simultaneous logins queue: the mean is 
 
 **Caveat:** this is Keycloak's password grant on a dedicated load-test client, not the email-code login real users go through, which has no password and can't be scripted without reading codes from Mailpit.
 
+JMeter's report of this run: [`perf/reports/login.pdf`](reports/login.pdf).
+
 ### Add to cart and place order (`cart-order.jmx`)
 
 A setUp group first signs the 500 users up and gives each an address (not measured). Then each thread logs in once and runs two loops of add to cart → place order (cash on delivery) → order history.

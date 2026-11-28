@@ -74,7 +74,7 @@ With the application running as in step 2 of *Perf database*:
 perf/jmeter/run.sh login
 ```
 
-It runs the plan in the `alpine/jmeter:5.6.3` image on the host network, so the token issuer stays `http://localhost:8180`. While it runs, it samples the connection pool from Actuator every second. It writes `perf/jmeter/out/<plan>/` (gitignored): `results.jtl`, the HTML report at `report/index.html`, and `actuator.txt` with the pool maxima and `http.server.requests` per endpoint. It ends by printing both summaries.
+It runs the plan in the `alpine/jmeter:5.6.3` image on the host network, so the token issuer stays `http://localhost:8180`. While it runs, it samples the connection pool from Actuator every second. It writes `perf/jmeter/out/<plan>/` (gitignored): `results.jtl`, the HTML report at `report/index.html`, and `actuator.txt` with the pool maxima and `http.server.requests` per endpoint. It ends by printing both summaries. Each run replaces its plan's folder, so the reports `RESULTS.md` cites are kept in `perf/reports/` as PDFs: the HTML report's summary page and its response-time percentiles chart.
 
 Each plan runs 500 threads × 2 loops, started within one second, with thread *n* logging in as `loadtest-<n>@example.com`. Override with JMeter properties: `perf/jmeter/run.sh login -Jthreads=5 -Jloops=1 -Jrampup=10`.
 
