@@ -35,7 +35,6 @@ New spec or issue? Copy the matching skeleton from the
 - [`restaurant/src/main/resources/application-docker.properties`](./restaurant/src/main/resources/application-docker.properties): Docker PostgreSQL database
 - [`restaurant/src/main/java/com/mentorship/restaurant/RestaurantApplication.java`](./restaurant/src/main/java/com/mentorship/restaurant/RestaurantApplication.java): application entry point
 - [`restaurant/src/main/java/com/mentorship/restaurant/config/SecurityConfig.java`](./restaurant/src/main/java/com/mentorship/restaurant/config/SecurityConfig.java): security configuration
-- [`restaurant/src/main/java/com/mentorship/restaurant/health/HealthController.java`](./restaurant/src/main/java/com/mentorship/restaurant/health/HealthController.java): global health endpoint
 - [`restaurant/src/main/java/com/mentorship/restaurant/exception/GlobalExceptionHandler.java`](./restaurant/src/main/java/com/mentorship/restaurant/exception/GlobalExceptionHandler.java): global API error handling
 - [`restaurant/src/main/java/com/mentorship/restaurant/exception/ApiErrorResponse.java`](./restaurant/src/main/java/com/mentorship/restaurant/exception/ApiErrorResponse.java): shared error payload
 
