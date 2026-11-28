@@ -1,0 +1,57 @@
+# Performance runs
+
+The load test, the `EXPLAIN` runs and the dashboard timings need volume, so they run against a separate database, `restaurant_perf`, in the compose Postgres. The endpoint tests keep using the small `restaurant` database. Results go in [RESULTS.md](RESULTS.md).
+
+Commands run from `restaurant/`.
+
+## Perf database
+
+1. Start Postgres and Keycloak, and create the database:
+
+   ```bash
+   docker compose up -d --wait postgres keycloak
+   docker exec restaurant-postgres psql -U postgres -c 'CREATE DATABASE restaurant_perf'
+   ```
+
+2. Build the application and start it against `restaurant_perf`, so Flyway migrates it:
+
+   ```bash
+   ./mvnw -B -q package -DskipTests
+   SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:55433/restaurant_perf \
+   SPRING_JPA_SHOW_SQL=false \
+   APP_SECURITY_SIGN_UP_CLIENTS=restaurant-swagger,restaurant-loadtest \
+     java -XX:-UseContainerSupport -jar target/restaurant-0.0.1-SNAPSHOT.jar
+   ```
+
+   This is also how the application runs during a load test. `SPRING_JPA_SHOW_SQL=false` because logging every statement would dominate the timings; the extra sign-up client lets the load-test users become customers on their first request. `-XX:-UseContainerSupport` avoids a JDK 17.0.2 crash reading cgroup v2 that Actuator's processor metrics trigger; it is harmless on other JDKs.
+
+3. Seed it (about 2½ minutes):
+
+   ```bash
+   docker exec -i restaurant-postgres psql -U postgres -d restaurant_perf -v ON_ERROR_STOP=1 -1 < perf/seed/seed.sql
+   ```
+
+   The script refuses to run against any other database, or twice.
+
+What it adds, all with generated ids:
+
+| Rows | |
+|---|---|
+| 100 restaurants | open, owned by `perf-owner-<n>@example.com`, one menu of 20 items each, stock 1,000,000 |
+| 10,000 customers | `perf-customer-<n>@example.com`, one default address each |
+| 1,000,000 orders | over the last 365 days: 85% `DELIVERED`, 10% `CANCELLED`, 5% `REJECTED`, 500 `PLACED` in the last 15 minutes |
+| 3,000,000 order items | three per order |
+| ~1,850,000 status-history rows | two per delivered order, one per rejected or cancelled order |
+| 255,000 ratings | 30% of delivered orders |
+
+None of these users can log in. The 500 `PLACED` orders are rejected by the stale-order job once the application has run past its cutoff; reseed if you need them.
+
+## Reset
+
+Stop the application, then:
+
+```bash
+docker exec restaurant-postgres psql -U postgres -c 'DROP DATABASE restaurant_perf'
+```
+
+and start again from step 1. Keycloak lives in the `restaurant` database and is unaffected.
