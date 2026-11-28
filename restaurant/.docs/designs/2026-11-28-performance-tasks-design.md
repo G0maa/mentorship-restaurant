@@ -67,7 +67,7 @@ Each PR is a branch off `main` on the fork, named `feat/GH-<issue>-<slug>`, and 
 
 ### Order
 
-One PR at a time, in this order: PR 1, PR 2, PR 3, PR 4, PR 6, then PR 5 if wanted. Each PR waits for the previous one to merge, and each gets its own session.
+One PR at a time, in this order: PR 1, PR 2, PR 3, PR 4, PR 6, then PR 5 if wanted. The PRs are stacked: each branches off the previous PR's branch and targets it, and the user reviews them all together. Each gets its own session.
 
 **Why not in parallel:** it saves little time. The JMeter runs, `EXPLAIN ANALYZE` and the dashboard timings share one machine and must run one at a time anyway, and every PR waits on the user's review. Parallel sessions would also burn usage faster and share the compose test database, and PR 1 and PR 3 edit the same properties files.
 
