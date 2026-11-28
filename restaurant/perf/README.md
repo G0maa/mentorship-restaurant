@@ -55,3 +55,23 @@ docker exec restaurant-postgres psql -U postgres -c 'DROP DATABASE restaurant_pe
 ```
 
 and start again from step 1. Keycloak lives in the `restaurant` database and is unaffected.
+
+## Keycloak setup
+
+```bash
+perf/jmeter/setup-keycloak.sh
+```
+
+It creates, through `kcadm.sh` in the Keycloak container (the realm file is untouched):
+
+- the client `restaurant-loadtest`: public, password grant on, with the `restaurant-api` audience;
+- 500 customers `loadtest-<n>@example.com`, all with the password `loadtest` and verified emails. They become customers in `restaurant_perf` on their first request, through the normal sign-up path;
+- the restaurant owner `perf-owner-1@example.com` (same password), linked to the seeded owner of that email. A token with kitchen permissions is never signed up, so the script sets `user_keycloak_id` itself.
+
+Running it again changes nothing. It needs the seeded database for the owner link.
+
+Keycloak's brute-force protection is on: five wrong passwords lock a user out for a while. If a plan ran with a wrong password, fix it and clear the lockouts:
+
+```bash
+docker exec restaurant-keycloak /opt/keycloak/bin/kcadm.sh delete attack-detection/brute-force/users -r restaurant
+```
