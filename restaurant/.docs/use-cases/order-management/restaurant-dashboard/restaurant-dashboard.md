@@ -17,7 +17,7 @@ Restaurant owner, acting for one of their restaurants.
 
 ## Business Rules
 
-1. **Periods are calendar periods in `app.dashboard.zone`** (`Africa/Cairo`). Each starts at midnight
+1. **Periods are calendar periods in Cairo time** (`Africa/Cairo`, fixed in code). Each starts at midnight
    on the first day of the period and runs up to now:
    - `day`: today.
    - `week`: the Monday of this week (weeks start on Monday).
@@ -84,7 +84,7 @@ Errors:
 
 1. Owner requests the dashboard for a restaurant and period.
 2. System checks the caller owns the restaurant.
-3. System works out the period start in `app.dashboard.zone`.
+3. System works out the period start in Cairo time.
 4. System runs the three queries: orders by status, delivered revenue, and rating summary.
 5. System returns the figures, with `orders_by_status` filled for all eight statuses.
 
@@ -112,7 +112,7 @@ sequenceDiagram
     Note over Service: request thread
     Service->>Restaurant: ensureOwnedBy(restaurantId, userId)
     Restaurant-->>Service: ok, or 403
-    Service->>Service: period start in app.dashboard.zone
+    Service->>Service: period start in Cairo time
     par common pool
         Service->>Postgres: orders by status since start (read-only transaction)
         Postgres-->>Service: status counts

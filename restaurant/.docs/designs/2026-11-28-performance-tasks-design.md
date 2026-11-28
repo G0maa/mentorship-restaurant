@@ -132,7 +132,7 @@ One PR at a time, in this order: PR 1, PR 2, PR 3, PR 4, PR 6, then PR 5 if want
 
 - **Endpoint:** `GET /api/v1/orders/dashboard?restaurantId={id}&period=day|week|month|year`, with `period` defaulting to `day`. It's restaurant-side, so it takes `?restaurantId` and checks `RestaurantService.ensureOwnedBy(restaurantId, caller.userId())`, like the other restaurant-side endpoints. It lives in the order domain, because the figures are order data.
 - **Permission:** `order.read`, which needs no realm change. A customer holds it but fails the ownership check.
-- **Periods** are calendar periods in a configured zone (`app.dashboard.zone`, default `Africa/Cairo`): today, this week from Monday, this month from the 1st, this year from 1 January. The period runs from its start to now.
+- **Periods** are calendar periods in Cairo time (`Africa/Cairo`, fixed in code: every restaurant is in Cairo): today, this week from Monday, this month from the 1st, this year from 1 January. The period runs from its start to now.
 - **Figures**, each one aggregate query in a repository (`GROUP BY` / `SUM` / `AVG` in SQL, never loading orders):
   - order count per status for orders created in the period;
   - revenue: sum of `order_total` of `DELIVERED` orders created in the period;

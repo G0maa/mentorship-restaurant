@@ -15,30 +15,19 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class OrderDashboardService {
+  // Every restaurant is in Cairo, so its day starts at Cairo's midnight.
+  private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
+
   private final RestaurantService restaurantService;
   private final OrderRepository orderRepository;
   private final OrderRatingRepository orderRatingRepository;
   private final OrderDashboardMapper orderDashboardMapper;
-  private final ZoneId zone;
-
-  // Hand-written: Lombok drops @Value from generated parameters.
-  public OrderDashboardService(
-      RestaurantService restaurantService,
-      OrderRepository orderRepository,
-      OrderRatingRepository orderRatingRepository,
-      OrderDashboardMapper orderDashboardMapper,
-      @Value("${app.dashboard.zone}") ZoneId zone) {
-    this.restaurantService = restaurantService;
-    this.orderRepository = orderRepository;
-    this.orderRatingRepository = orderRatingRepository;
-    this.orderDashboardMapper = orderDashboardMapper;
-    this.zone = zone;
-  }
 
   /**
    * No {@code @Transactional}: an outer transaction would hold a connection idle while the three
@@ -47,7 +36,7 @@ public class OrderDashboardService {
   public OrderDashboardResponse viewDashboard(
       Long restaurantId, DashboardPeriod period, Long callerUserId) {
     restaurantService.ensureOwnedBy(restaurantId, callerUserId);
-    OffsetDateTime from = period.startAt(ZonedDateTime.now(zone));
+    OffsetDateTime from = period.startAt(ZonedDateTime.now(CAIRO));
 
     CompletableFuture<List<OrderStatusCountProjection>> counts =
         CompletableFuture.supplyAsync(
