@@ -1,9 +1,17 @@
 package com.mentorship.restaurant.cart;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.mentorship.restaurant.support.CartEndpointTestSupport;
+import com.mentorship.restaurant.support.QueryCounter;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class ViewCartEndpointTest extends CartEndpointTestSupport {
+
+  private static final long EXPECTED_STATEMENTS = 3;
+
+  @Autowired QueryCounter queries;
 
   @Test
   void viewsACart() {
@@ -88,5 +96,32 @@ class ViewCartEndpointTest extends CartEndpointTestSupport {
         .exchange()
         .expectStatus()
         .isNotFound();
+  }
+
+  @Test
+  void runsTheSameQueriesForThreeLinesAsForOne() {
+    long cartId = insertCartWithItem(KOFTA, 1);
+    long one = statementsForViewing(cartId, 1);
+
+    insertCartItem(cartId, FALAFEL, 1);
+    insertCartItem(cartId, 3L, 1);
+    long many = statementsForViewing(cartId, 3);
+
+    assertThat(many).isEqualTo(one);
+    assertThat(one).isEqualTo(EXPECTED_STATEMENTS);
+  }
+
+  private long statementsForViewing(long cartId, int lines) {
+    return queries.statementsDuring(
+        () ->
+            asCustomer(CUSTOMER_WITHOUT_CART)
+                .get()
+                .uri("/api/v1/cart/{cartId}", cartId)
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.items.length()")
+                .isEqualTo(lines));
   }
 }
