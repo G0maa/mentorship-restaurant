@@ -35,10 +35,9 @@ Restaurant owner, acting for one of their restaurants.
 7. **The ownership check runs first.** `period` is parsed when the request binds, so a bad value is a
    400 before anything else. Then `RestaurantService.ensureOwnedBy` runs, and only then do any of the
    queries run.
-8. **Parallel or sequential, same result.** `app.dashboard.parallel=true` (the default) runs the three
-   queries at once on the `dashboard-` executor (three threads). `false` runs them one after another on
-   the request thread. The use-case method is not `@Transactional`: each query takes its own read-only
-   transaction, so no connection is held idle while the others run.
+8. **The three queries run at once,** with `CompletableFuture.supplyAsync` on the common pool, and the
+   request thread waits for all three. The use-case method is not `@Transactional`: each query takes
+   its own read-only transaction, so no connection is held idle while the others run.
 
 ## API
 
@@ -114,13 +113,13 @@ sequenceDiagram
     Service->>Restaurant: ensureOwnedBy(restaurantId, userId)
     Restaurant-->>Service: ok, or 403
     Service->>Service: period start in app.dashboard.zone
-    par dashboard- thread 1
+    par common pool
         Service->>Postgres: orders by status since start (read-only transaction)
         Postgres-->>Service: status counts
-    and dashboard- thread 2
+    and common pool
         Service->>Postgres: sum of DELIVERED totals since start (read-only transaction)
         Postgres-->>Service: revenue
-    and dashboard- thread 3
+    and common pool
         Service->>Postgres: rating average and count since start (read-only transaction)
         Postgres-->>Service: rating summary
     end
@@ -132,8 +131,6 @@ sequenceDiagram
 
 ## Testing
 
-- `OrderDashboardEndpointTest`: end-to-end over HTTP, with `app.dashboard.parallel=true` (the
-  default). It covers the figures, the default period, the case-insensitive period, zeros for a
+- `OrderDashboardEndpointTest`: end-to-end over HTTP. It covers the figures, the default period, the case-insensitive period, zeros for a
   restaurant with no orders, another owner's restaurant, a customer's token, a token without
   `order.read`, and an unknown period.
-- `SequentialOrderDashboardEndpointTest`: runs the same cases with `app.dashboard.parallel=false`.

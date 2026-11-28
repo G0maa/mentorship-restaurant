@@ -15,9 +15,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.function.Supplier;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -27,27 +24,20 @@ public class OrderDashboardService {
   private final OrderRepository orderRepository;
   private final OrderRatingRepository orderRatingRepository;
   private final OrderDashboardMapper orderDashboardMapper;
-  private final Executor dashboardExecutor;
   private final ZoneId zone;
-  private final boolean parallel;
 
-  // Hand-written: Lombok drops @Qualifier from generated parameters, and the
-  // scheduler's task scheduler is an Executor too.
+  // Hand-written: Lombok drops @Value from generated parameters.
   public OrderDashboardService(
       RestaurantService restaurantService,
       OrderRepository orderRepository,
       OrderRatingRepository orderRatingRepository,
       OrderDashboardMapper orderDashboardMapper,
-      @Qualifier("dashboardExecutor") Executor dashboardExecutor,
-      @Value("${app.dashboard.zone}") ZoneId zone,
-      @Value("${app.dashboard.parallel}") boolean parallel) {
+      @Value("${app.dashboard.zone}") ZoneId zone) {
     this.restaurantService = restaurantService;
     this.orderRepository = orderRepository;
     this.orderRatingRepository = orderRatingRepository;
     this.orderDashboardMapper = orderDashboardMapper;
-    this.dashboardExecutor = dashboardExecutor;
     this.zone = zone;
-    this.parallel = parallel;
   }
 
   /**
@@ -60,22 +50,18 @@ public class OrderDashboardService {
     OffsetDateTime from = period.startAt(ZonedDateTime.now(zone));
 
     CompletableFuture<List<OrderStatusCountProjection>> counts =
-        runQuery(() -> orderRepository.countByStatusForRestaurantSince(restaurantId, from));
+        CompletableFuture.supplyAsync(
+            () -> orderRepository.countByStatusForRestaurantSince(restaurantId, from));
     CompletableFuture<BigDecimal> revenue =
-        runQuery(
+        CompletableFuture.supplyAsync(
             () ->
                 orderRepository.sumTotalForRestaurantSince(
                     restaurantId, OrderStatus.DELIVERED, from));
     CompletableFuture<RatingSummaryProjection> ratings =
-        runQuery(() -> orderRatingRepository.summarizeForRestaurantSince(restaurantId, from));
+        CompletableFuture.supplyAsync(
+            () -> orderRatingRepository.summarizeForRestaurantSince(restaurantId, from));
 
     return orderDashboardMapper.toResponse(
         restaurantId, period, from, counts.join(), revenue.join(), ratings.join());
-  }
-
-  private <T> CompletableFuture<T> runQuery(Supplier<T> query) {
-    return parallel
-        ? CompletableFuture.supplyAsync(query, dashboardExecutor)
-        : CompletableFuture.completedFuture(query.get());
   }
 }

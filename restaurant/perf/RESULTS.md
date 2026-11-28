@@ -135,6 +135,8 @@ View cart grew by one select per line (the menu item behind each line); an entit
 
 Measured on 2026-11-28, so the week (from Monday) is shorter than the month.
 
+These runs used a temporary `app.dashboard.parallel` property for the sequential columns and a dedicated 3-thread executor for the parallel ones. Both were removed afterwards as more than the dashboard needs: it now always runs its queries in parallel on the common pool, so the ten-caller connection cap described below no longer applies.
+
 JMeter's report of the one-thread parallel run: [`perf/reports/dashboard.pdf`](reports/dashboard.pdf). The other runs' reports were not kept.
 
 **One caller:** parallel wins, by about 2 ms for day and week and 1.5–5 ms for month and year. Sequential pays the three queries' round trips back to back, parallel pays the slowest one; for month and year one aggregate dominates, so overlapping the other two saves little. Sequential's day and week p95 (17–18 ms against a 5 ms mean) is a tail we did not chase. A first single-caller run, made before any multi-thread warm-up, measured sequential day and week at about 14 ms, slower than under load, so these figures need a warm application.

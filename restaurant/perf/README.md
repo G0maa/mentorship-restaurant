@@ -95,7 +95,7 @@ Each plan runs 500 threads × 2 loops, started within one second, with thread *n
   perf/jmeter/run.sh dashboard -JrestaurantId=<id>
   ```
 
-  A setUp thread logs in once and shares the token: ten threads logging in as the same user at once trip Keycloak's brute-force protection. Then one thread group per period (`day`, `week`, `month`, `year`), run one after another, each 10 threads × 50 loops (`-Jthreads`, `-Jloops`). To compare the two modes, start the application with `APP_DASHBOARD_PARALLEL=false`, run the plan, copy `perf/jmeter/out/dashboard/` aside, then restart it with `APP_DASHBOARD_PARALLEL=true` and run it again. RESULTS.md warms up with `-Jloops=20` and measures latency with `-Jthreads=1 -Jloops=200`; the token is fetched once, so keep a run inside Keycloak's 5-minute token lifespan.
+  A setUp thread logs in once and shares the token: ten threads logging in as the same user at once trip Keycloak's brute-force protection. Then one thread group per period (`day`, `week`, `month`, `year`), run one after another, each 10 threads × 50 loops (`-Jthreads`, `-Jloops`). RESULTS.md warms up with `-Jloops=20` and measures latency with `-Jthreads=1 -Jloops=200`; the token is fetched once, so keep a run inside Keycloak's 5-minute token lifespan.
 
 Actuator's request counts accumulate from startup. Restart the application before a run you want to record.
 
