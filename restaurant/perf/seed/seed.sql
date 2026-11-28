@@ -1,4 +1,6 @@
--- Run in one transaction (psql -v ON_ERROR_STOP=1 -1) so a failure leaves restaurant_perf empty.
+-- Run in one transaction (psql -1) so a failure leaves restaurant_perf empty.
+-- Stop at the guard even when psql runs without -v ON_ERROR_STOP=1.
+\set ON_ERROR_STOP on
 
 DO $$
 BEGIN
