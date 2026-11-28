@@ -182,7 +182,7 @@ public abstract class RestaurantEndpointTestSupport {
     return orderId;
   }
 
-  /** {@link #insertOrder} with the given total and creation time, and a new customer per call. */
+  /** Inserts a new customer for each order. */
   protected long insertOrderAt(
       long restaurantId, String status, String total, OffsetDateTime createdAt) {
     Long orderId =

@@ -8,10 +8,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @Configuration
 public class DashboardConfig {
 
-  /**
-   * One thread per dashboard query. Once 100 queries are queued, the next runs on the request thread
-   * instead of failing the request.
-   */
   @Bean
   public ThreadPoolTaskExecutor dashboardExecutor() {
     ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
