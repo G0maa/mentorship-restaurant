@@ -61,7 +61,7 @@ The seed users get no `user_keycloak_id`. Nobody logs in as them; they exist for
 
 ## PR split
 
-Each PR is a branch off `main` on the fork, named `feat/GH-<issue>-<slug>`, and adds its section to `RESULTS.md`. Each gets its own implementation plan, written in a fresh session.
+Each PR is a branch on the fork, stacked on the previous PR's branch (see Order), named `feat/GH-<issue>-<slug>`, and adds its section to `RESULTS.md`. Each gets its own implementation plan, written in a fresh session.
 
 **Progress lives in `restaurant/.docs/mentorship-tasks.md`.** Each PR updates its entry in the Performance section: the PR link, its status (⏳ in progress, ✅ merged), and links to the files it added (scripts, test plans, tests, the `RESULTS.md` section). The section's heading becomes ✅ when the last PR it needs is merged.
 
