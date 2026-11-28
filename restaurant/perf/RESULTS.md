@@ -135,6 +135,8 @@ View cart grew by one select per line (the menu item behind each line); an entit
 
 Measured on 2026-11-28, so the week (from Monday) is shorter than the month.
 
+JMeter's report of the one-thread parallel run: [`perf/reports/dashboard.pdf`](reports/dashboard.pdf). The other runs' reports were not kept.
+
 **One caller:** parallel wins, by about 2 ms for day and week and 1.5–5 ms for month and year. Sequential pays the three queries' round trips back to back, parallel pays the slowest one; for month and year one aggregate dominates, so overlapping the other two saves little. Sequential's day and week p95 (17–18 ms against a 5 ms mean) is a tail we did not chase. A first single-caller run, made before any multi-thread warm-up, measured sequential day and week at about 14 ms, slower than under load, so these figures need a warm application.
 
 **Ten callers:** parallel loses on month and year. The dashboard pool has three threads, so ten requests' thirty queries queue behind three workers: the pool peaked at 4 active Hikari connections in parallel mode against 9 in sequential, where every request thread runs its own queries. That is the bounded pool doing its job, capping the dashboard's share of the 10-connection Hikari pool so the dashboard cannot starve orders and carts, and it costs latency under load. A bigger pool would trade that protection back for speed.
