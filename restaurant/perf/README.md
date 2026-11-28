@@ -87,6 +87,8 @@ Each plan runs 500 threads × 2 loops, started within one second, with thread *n
 
   A setUp group (500 threads, 30 s ramp-up) logs each user in, makes their first request, which signs them up, and adds an address. Then the main group logs in once per thread, and each loop adds one item to the cart, places a cash-on-delivery order and reads the order history. Each thread orders from one restaurant (about five threads per restaurant) and adds a different item on each loop. A failed order leaves its item in the cart, and the next loop's add then neither duplicates it nor mixes restaurants.
 
+  To compare connection pool sizes, start the application with `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=<n>` added to the step 2 command, restarting it before each run (Actuator's counters accumulate), and copy `perf/jmeter/out/cart-order/` aside after each.
+
 - `dashboard.jmx`: the restaurant dashboard as `perf-owner-1@example.com`, whose restaurant id the plan takes as `restaurantId`:
 
   ```bash

@@ -43,7 +43,7 @@ No request failed. That says nothing yet about lost stock updates: stock is 1,00
 | `POST /api/v1/orders` | 1000 | 449 ms | 2218 ms |
 | `GET /api/v1/orders` | 1000 | 355 ms | 1831 ms |
 
-`hikaricp.connections.active` peaked at **10**, which is the default pool size, and `hikaricp.connections.pending` at **189**. So the pool is the bottleneck: at peak, nearly 200 requests were waiting for a connection rather than working. In a 5-thread trial run the same endpoints averaged 17–26 ms (add to cart 17 ms, place order 26 ms, order history 17 ms). Order history reads one customer's few orders through the existing `(customer_id, order_created_at)` index, so its 355 ms is waiting for a connection, not the million-row table. Sizing the pool is left to the optional query-performance PR (see the design's PR 5).
+`hikaricp.connections.active` peaked at **10**, which is the default pool size, and `hikaricp.connections.pending` at **189**. So the pool is the bottleneck: at peak, nearly 200 requests were waiting for a connection rather than working. In a 5-thread trial run the same endpoints averaged 17–26 ms (add to cart 17 ms, place order 26 ms, order history 17 ms). Order history reads one customer's few orders through the existing `(customer_id, order_created_at)` index, so its 355 ms is waiting for a connection, not the million-row table. [Connection pool size](#connection-pool-size) later found that a bigger pool fills just as fast and does not help at this load: the queue is for the shared CPU, and the pool is only where it shows.
 
 ## Indexes and query config (#134)
 
@@ -209,3 +209,18 @@ insert into order_items (order_item_name, order_item_price, menu_item_id, order_
 `OrderFinalizer` saves the `Order`, and `CascadeType.ALL` carries its items and its payment transaction with it. So an order with N lines issues 1 + N separate `INSERT`s, plus one for a card payment's transaction; no status-history row is written on create.
 
 **The fix and its price:** `SEQUENCE` ids with a pooled optimizer (`allocationSize` 50) plus `hibernate.jdbc.batch_size` would send the N item inserts as one batch. That takes a migration turning every identity column of these tables into a sequence, and it saves N − 1 round trips per order: under a millisecond locally at the seed's three lines per order. **No change.**
+
+### Connection pool size
+
+**Method:** `cart-order.jmx` at its defaults (500 threads × 2 loops), the application restarted before each run with `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` set to 10, 13, 20 and 10 again. 13 is HikariCP's starting formula, cores × 2 + 1 with this machine's 6 physical cores; 20 tests above it; the repeated 10 bounds run-to-run noise on a machine that also runs Postgres, Keycloak and JMeter. Times in ms, mean / p90, from `results.jtl`; pool maxima from `actuator.txt`.
+
+| Pool | Add to cart | Place order | Order history | Errors | Active max | Pending max |
+|---|---|---|---|---|---|---|
+| 10 (first) | 941 / 1609 | 749 / 1358 | 635 / 1265 | 0% | 10 | 189 |
+| 13 | 930 / 1723 | 813 / 1604 | 654 / 1491 | 0% | 13 | 185 |
+| 20 | 804 / 1549 | 680 / 1419 | 528 / 1219 | 0% | 20 | 176 |
+| 10 (repeat) | 766 / 1322 | 698 / 1326 | 571 / 1149 | 0% | 10 | 189 |
+
+**Reading:** the two 10-connection runs differ by 175 ms on add to cart, more than any pool size moved it. Against the worse of them, 20 connections cut add to cart by 15% and place order by 9%, and against the better one 20 is slower on add to cart. Every size filled its pool and still left 176–189 requests waiting. So the pool is not the limit at this load: the CPU that Postgres, Keycloak, the application and JMeter share is, and more connections only move the queue from Hikari into Postgres.
+
+**Recommendation:** keep the default of 10; nothing is changed. The bar for changing it was a ≥ 20% cut in both add-to-cart and place-order means against the worse 10-connection run, with no errors. Whatever the size, keep it at about 8 or above: the dashboard's 3-thread executor holds up to 3 connections plus its callers' overflow (4 measured in [Restaurant dashboard](#restaurant-dashboard-137)), and a smaller pool would let the dashboard crowd out carts and orders.
