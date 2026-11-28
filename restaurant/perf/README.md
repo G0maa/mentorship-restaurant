@@ -111,6 +111,18 @@ To capture the "after" plans, start the application once so V19 creates the inde
 
 Stop the application first: its stale-order job and connection pool disturb the timings. The stale section first `UPDATE`s 1,000 `DELIVERED` orders to `PLACED` so the plan has rows to find; that runs inside a transaction that is rolled back, so the data is unchanged.
 
+`perf/explain/restaurants-paging.sql` does the same for `GET /api/v1/restaurants`: Hibernate's first-page, last-page and count statements plus a keyset equivalent, on the real rows and again on 100,000 synthetic restaurants inserted in a transaction that is rolled back. Stop the application first here too.
+
+```bash
+mkdir -p perf/explain/out && docker exec -i restaurant-postgres psql -U postgres -d restaurant_perf -v ON_ERROR_STOP=1 < perf/explain/restaurants-paging.sql > perf/explain/out/restaurants-paging.txt
+```
+
+The HTTP side, with the application running (the endpoint is public, so no token); run it twice and keep the second:
+
+```bash
+for p in 0 1; do for i in $(seq 100); do curl -s -o /dev/null -w '%{time_total}\n' "http://localhost:8080/api/v1/restaurants?size=50&page=$p"; done | awk '{s+=$1} END {printf "page %s mean %.1f ms\n", '"$p"', s/NR*1000}'; done
+```
+
 ## Reset
 
 Stop the application, then:
