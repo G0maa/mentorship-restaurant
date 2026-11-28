@@ -87,6 +87,16 @@ Each plan runs 500 threads × 2 loops, started within one second, with thread *n
 
   A setUp group (500 threads, 30 s ramp-up) logs each user in, makes their first request, which signs them up, and adds an address. Then the main group logs in once per thread, and each loop adds one item to the cart, places a cash-on-delivery order and reads the order history. Each thread orders from one restaurant (about five threads per restaurant) and adds a different item on each loop. A failed order leaves its item in the cart, and the next loop's add then neither duplicates it nor mixes restaurants.
 
+- `dashboard.jmx`: the restaurant dashboard as `perf-owner-1@example.com`, whose restaurant id the plan takes as `restaurantId`:
+
+  ```bash
+  docker exec restaurant-postgres psql -U postgres -d restaurant_perf -Atc \
+    "SELECT r.restaurant_id FROM restaurants r JOIN users u USING (user_id) WHERE u.user_email = 'perf-owner-1@example.com'"
+  perf/jmeter/run.sh dashboard -JrestaurantId=<id>
+  ```
+
+  A setUp thread logs in once and shares the token: ten threads logging in as the same user at once trip Keycloak's brute-force protection. Then one thread group per period (`day`, `week`, `month`, `year`), run one after another, each 10 threads × 50 loops (`-Jthreads`, `-Jloops`). RESULTS.md warms up with `-Jloops=20` and measures latency with `-Jthreads=1 -Jloops=200`; the token is fetched once, so keep a run inside Keycloak's 5-minute token lifespan.
+
 Actuator's request counts accumulate from startup. Restart the application before a run you want to record.
 
 ## Query plans

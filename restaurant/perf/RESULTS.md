@@ -121,3 +121,24 @@ Counted: JDBC statements Hibernate prepared during one request, including the ca
 View cart grew by one select per line (the menu item behind each line); an entity graph on `CartRepository.findByIdAndCustomer_Id` loads lines and menu items in one query. Checkout reads the cart through the same method, so it gets the graph too.
 
 **Remaining:** cart writes (`clearCart`, `removeCartItems`) read the cart through other methods and were not changed. The eager `Order.transaction` costs one extra select per order read, constant per request.
+
+## Restaurant dashboard (#137)
+
+`perf/jmeter/dashboard.jmx` on `restaurant_perf`, owner 1's restaurant (~9,100 orders this year), the application restarted per mode. Each period ran alone: 10 threads × 50 loops (under load, after a 20-loop warm-up), and one thread × 200 loops (latency, after a 10-thread warm-up; two runs agreed within 0.4 ms, the second is shown). Times in ms, mean / p95, from `results.jtl`. 0 errors in every run.
+
+| Period | Orders in period | 1 thread: sequential | 1 thread: parallel | 10 threads: sequential | 10 threads: parallel |
+| --- | --- | --- | --- | --- | --- |
+| day | 26 | 4.8 / 18 | 2.8 / 4 | 9.4 / 14 | 7.4 / 11 |
+| week | 175 | 5.0 / 17 | 2.9 / 4 | 6.6 / 10 | 5.7 / 8 |
+| month | 751 | 19.9 / 22 | 18.5 / 20 | 38.4 / 58 | 54.8 / 79 |
+| year | 9,110 | 25.7 / 28 | 20.6 / 22 | 52.2 / 79 | 73.7 / 96 |
+
+Measured on 2026-11-28, so the week (from Monday) is shorter than the month.
+
+These runs used a temporary `app.dashboard.parallel` property for the sequential columns and a dedicated 3-thread executor for the parallel ones. Both were removed afterwards as more than the dashboard needs: it now always runs its queries in parallel on the common pool, so the ten-caller connection cap described below no longer applies.
+
+JMeter's report of the one-thread parallel run: [`perf/reports/dashboard.pdf`](reports/dashboard.pdf). The other runs' reports were not kept.
+
+**One caller:** parallel wins, by about 2 ms for day and week and 1.5–5 ms for month and year. Sequential pays the three queries' round trips back to back, parallel pays the slowest one; for month and year one aggregate dominates, so overlapping the other two saves little. Sequential's day and week p95 (17–18 ms against a 5 ms mean) is a tail we did not chase. A first single-caller run, made before any multi-thread warm-up, measured sequential day and week at about 14 ms, slower than under load, so these figures need a warm application.
+
+**Ten callers:** parallel loses on month and year. The dashboard pool has three threads, so ten requests' thirty queries queue behind three workers: the pool peaked at 4 active Hikari connections in parallel mode against 9 in sequential, where every request thread runs its own queries. That is the bounded pool doing its job, capping the dashboard's share of the 10-connection Hikari pool so the dashboard cannot starve orders and carts, and it costs latency under load. A bigger pool would trade that protection back for speed.

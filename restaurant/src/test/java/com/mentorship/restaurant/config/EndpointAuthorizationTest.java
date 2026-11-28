@@ -151,6 +151,7 @@ class EndpointAuthorizationTest {
         row(POST, "/api/v1/orders", "", ORDER, "order.create"),
         row(GET, "/api/v1/orders/{orderId}", "", null, "order.read"),
         row(GET, "/api/v1/orders", "", null, "order.read"),
+        row(GET, "/api/v1/orders/dashboard", AS_RESTAURANT, null, "order.read"),
         row(POST, "/api/v1/orders/{orderId}/cancel", "", null, "order.cancel"),
         row(POST, "/api/v1/orders/{orderId}/rating", "", RATING, "order.rate"),
         row(POST, "/api/v1/orders/{orderId}/accept", AS_RESTAURANT, null, "order.accept"),
