@@ -77,7 +77,8 @@ JDBC statements per request, small → large data, pinned by tests.
 | year (9,110) | 25.7 / 28 | 20.6 / 22 | 52.2 / 79 | 73.7 / 96 |
 
 - **One caller: parallel wins** by 1.5–5 ms. It waits only for the slowest of the three queries.
-- **Ten callers: parallel loses on month and year.** The 3-thread executor queues the 30 queries, so the dashboard used at most 4 connections, against 9 in sequential mode. That cap is deliberate: it stops the dashboard from starving carts and orders.
+- **Ten callers: parallel loses on month and year.** The 3-thread executor queued the 30 queries, so the dashboard used at most 4 connections, against 9 in sequential mode.
+- **Measured with scaffolding that is now gone.** A temporary property gave the sequential columns, and the parallel ones ran on a dedicated 3-thread executor. Both were removed as more than the dashboard needs: it now always runs in parallel on the common pool, with no cap on its connections.
 
 ## Remaining findings (#134)
 
@@ -114,4 +115,4 @@ JDBC statements per request, small → large data, pinned by tests.
 
 - **Run-to-run noise was larger than the effect of pool size.** The two 10-connection runs differ by 175 ms. Against the worse of them, 20 connections were faster by only 15% (add to cart) and 9% (place order), short of the 20% bar.
 - **The pool was not the limit.** Every size filled up with requests still waiting, so the likely limit is the shared CPU, which was not sampled.
-- **The default of 10 stays.** Keep it at 8 or more, so the dashboard's share (up to 4 connections) cannot crowd out orders.
+- **The default of 10 stays.** Nothing caps the dashboard now: each request runs 3 queries at once, so a handful of simultaneous dashboard viewers can hold most of the pool.
