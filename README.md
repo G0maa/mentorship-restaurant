@@ -29,6 +29,7 @@ New spec or issue? Copy the matching skeleton from the
 ## Project Layout
 
 - [`restaurant/Dockerfile`](./restaurant/Dockerfile): multi-stage build image
+- [`restaurant/perf/`](./restaurant/perf/README.md): load tests (JMeter), query-plan scripts and the [performance results](./restaurant/perf/RESULTS.md)
 - [`restaurant/compose.yaml`](./restaurant/compose.yaml): runs the app with PostgreSQL
 - [`restaurant/src/main/resources/application.properties`](./restaurant/src/main/resources/application.properties): shared app config
 - [`restaurant/src/main/resources/application-local.properties`](./restaurant/src/main/resources/application-local.properties): local PostgreSQL database
