@@ -106,3 +106,18 @@ Execution Time: 3.043 ms
 **Query config:** SQL logging (`show-sql`, `format_sql`) is now on only for the local, dev and docker profiles. Queries slower than 100 ms are logged on every profile, category `org.hibernate.SQL_SLOW`.
 
 **Write cost:** every order insert and status change now maintains two more indexes (the partial one only when a row enters or leaves `PLACED`). Not measured here.
+
+## Query counts (#134)
+
+| Read | Rows (small → large) | Statements before | Statements after |
+| --- | --- | --- | --- |
+| Order details | 1 → 3 lines | 5 → 5 | 5 → 5 |
+| Order history | 1 → 5 orders | 4 → 4 | 4 → 4 |
+| List restaurants | 1 → 5 restaurants | 2 → 2 | 2 → 2 |
+| View cart | 1 → 3 lines | 5 → 7 | 3 → 3 |
+
+Counted: JDBC statements Hibernate prepared during one request, including the caller lookup on authenticated reads (list restaurants is public, so it has none). The tests assert the count is the same for the small and the large case, and pin it.
+
+View cart grew by one select per line (the menu item behind each line); an entity graph on `CartRepository.findByIdAndCustomer_Id` loads lines and menu items in one query. Checkout reads the cart through the same method, so it gets the graph too.
+
+**Remaining:** cart writes (`clearCart`, `removeCartItems`) read the cart through other methods and were not changed. The eager `Order.transaction` costs one extra select per order read, constant per request.

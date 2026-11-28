@@ -118,6 +118,17 @@ public abstract class CartEndpointTestSupport {
     return cartId;
   }
 
+  protected void insertCartItem(long cartId, long menuItemId, int quantity) {
+    jdbcTemplate.update(
+        """
+        INSERT INTO cart_items (cart_id, menu_item_id, cart_item_quantity, cart_item_price)
+        SELECT ?, menu_item_id, ?, menu_item_price FROM menu_items WHERE menu_item_id = ?
+        """,
+        cartId,
+        quantity,
+        menuItemId);
+  }
+
   protected long createCartWithItem(long menuItemId, int quantity) {
     addItem(menuItemId, quantity);
     return cartIdForCustomer(CUSTOMER_WITHOUT_CART);
