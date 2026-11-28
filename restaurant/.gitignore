@@ -41,3 +41,6 @@ build/
 # The use-case spec beside them is the source of truth.
 .docs/use-cases/**/implementation-plan.md
 .docs/designs/*-plan.md
+
+### Performance runs ###
+perf/jmeter/out/

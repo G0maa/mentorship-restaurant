@@ -75,3 +75,17 @@ Keycloak's brute-force protection is on: five wrong passwords lock a user out fo
 ```bash
 docker exec restaurant-keycloak /opt/keycloak/bin/kcadm.sh delete attack-detection/brute-force/users -r restaurant
 ```
+
+## Running a plan
+
+With the application running as in step 2 of *Perf database*:
+
+```bash
+perf/jmeter/run.sh login
+```
+
+It runs the plan in the `alpine/jmeter:5.6.3` image on the host network, so the token issuer stays `http://localhost:8180`. While it runs, it samples the connection pool from Actuator every second. It writes `perf/jmeter/out/<plan>/` (gitignored): `results.jtl`, the HTML report at `report/index.html`, and `actuator.txt` with the pool maxima and `http.server.requests` per endpoint. It ends by printing both summaries.
+
+Each plan runs 500 threads × 2 loops, started within one second, with thread *n* logging in as `loadtest-<n>@example.com`. Override with JMeter properties: `perf/jmeter/run.sh login -Jthreads=5 -Jloops=1 -Jrampup=10`.
+
+- `login.jmx`: Keycloak's password grant on the `restaurant-loadtest` client. That is not the email-code login people use; there is no password login for them.
