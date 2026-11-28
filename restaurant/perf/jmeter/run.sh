@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs one plan (login, cart-order) in the JMeter image against the running application and
+# Runs one plan (login, cart-order, dashboard) in the JMeter image against the running application and
 # writes perf/jmeter/out/<plan>/: results.jtl, the HTML report and actuator.txt.
 # Extra arguments go to JMeter, e.g. -Jthreads=5.
 set -euo pipefail

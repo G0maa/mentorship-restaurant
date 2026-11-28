@@ -121,3 +121,20 @@ Counted: JDBC statements Hibernate prepared during one request, including the ca
 View cart grew by one select per line (the menu item behind each line); an entity graph on `CartRepository.findByIdAndCustomer_Id` loads lines and menu items in one query. Checkout reads the cart through the same method, so it gets the graph too.
 
 **Remaining:** cart writes (`clearCart`, `removeCartItems`) read the cart through other methods and were not changed. The eager `Order.transaction` costs one extra select per order read, constant per request.
+
+## Restaurant dashboard (#137)
+
+`perf/jmeter/dashboard.jmx` on `restaurant_perf`, owner 1's restaurant (~9,100 orders this year), the application restarted per mode and warmed up with 20 loops. Each period ran alone, first with one thread × 200 loops (latency), then 10 threads × 50 loops (under load). Times in ms, mean / p95, from `results.jtl`. 0 errors in every run.
+
+| Period | Orders in period | 1 thread: sequential | 1 thread: parallel | 10 threads: sequential | 10 threads: parallel |
+| --- | --- | --- | --- | --- | --- |
+| day | 26 | 14.1 / 24 | 5.7 / 8 | 9.4 / 14 | 7.4 / 11 |
+| week | 175 | 14.3 / 23 | 5.0 / 6 | 6.6 / 10 | 5.7 / 8 |
+| month | 751 | 21.6 / 24 | 20.0 / 22 | 38.4 / 58 | 54.8 / 79 |
+| year | 9,110 | 27.4 / 30 | 22.3 / 25 | 52.2 / 79 | 73.7 / 96 |
+
+Measured on 2026-11-28, so the week (from Monday) is shorter than the month.
+
+**One caller:** parallel wins. For day and week each query is a few milliseconds, and sequential pays three connection checkouts and three transactions back to back, while parallel pays the slowest one. For month and year one aggregate dominates the time, so overlapping the other two saves less.
+
+**Ten callers:** parallel loses on month and year. The dashboard pool has three threads, so ten requests' thirty queries queue behind three workers: the pool peaked at 4 active Hikari connections in parallel mode against 9 in sequential, where every request thread runs its own queries. That is the bounded pool doing its job, capping the dashboard's share of the 10-connection Hikari pool so the dashboard cannot starve orders and carts, and it costs latency under load. A bigger pool would trade that protection back for speed.
