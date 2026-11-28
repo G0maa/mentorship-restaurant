@@ -32,6 +32,7 @@ public class SecurityConfig {
           PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**"),
           PathPatternRequestMatcher.withDefaults().matcher("/v3/api-docs/**"),
           PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/health"),
+          PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"),
           // The directory is browsed before login (restaurant CRUD design).
           PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/restaurants"),
           PathPatternRequestMatcher.withDefaults()
