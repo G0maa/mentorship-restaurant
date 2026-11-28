@@ -89,3 +89,12 @@ It runs the plan in the `alpine/jmeter:5.6.3` image on the host network, so the 
 Each plan runs 500 threads × 2 loops, started within one second, with thread *n* logging in as `loadtest-<n>@example.com`. Override with JMeter properties: `perf/jmeter/run.sh login -Jthreads=5 -Jloops=1 -Jrampup=10`.
 
 - `login.jmx`: Keycloak's password grant on the `restaurant-loadtest` client. That is not the email-code login people use; there is no password login for them.
+- `cart-order.jmx`: needs the menu items first, since their ids come from the seed:
+
+  ```bash
+  perf/jmeter/export-items.sh && perf/jmeter/run.sh cart-order
+  ```
+
+  A setUp group (500 threads, 30 s ramp-up) logs each user in, makes their first request, which signs them up, and adds an address. Then the main group logs in once per thread, and each loop adds one item to the cart, places a cash-on-delivery order and reads the order history. Each thread orders from one restaurant (about five threads per restaurant) and adds a different item on each loop. A failed order leaves its item in the cart, and the next loop's add then neither duplicates it nor mixes restaurants.
+
+Actuator's request counts accumulate from startup. Restart the application before a run you want to record.
