@@ -87,6 +87,8 @@ Each plan runs 500 threads × 2 loops, started within one second, with thread *n
 
   A setUp group (500 threads, 30 s ramp-up) logs each user in, makes their first request, which signs them up, and adds an address. Then the main group logs in once per thread, and each loop adds one item to the cart, places a cash-on-delivery order and reads the order history. Each thread orders from one restaurant (about five threads per restaurant) and adds a different item on each loop. A failed order leaves its item in the cart, and the next loop's add then neither duplicates it nor mixes restaurants.
 
+  To compare connection pool sizes, start the application with `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=<n>` added to the step 2 command, restarting it before each run (Actuator's counters accumulate), and copy `perf/jmeter/out/cart-order/` aside after each.
+
 - `dashboard.jmx`: the restaurant dashboard as `perf-owner-1@example.com`, whose restaurant id the plan takes as `restaurantId`:
 
   ```bash
@@ -110,6 +112,18 @@ mkdir -p perf/explain/out && docker exec -i restaurant-postgres psql -U postgres
 To capture the "after" plans, start the application once so V19 creates the indexes, stop it, run `docker exec restaurant-postgres psql -U postgres -d restaurant_perf -c 'ANALYZE orders'`, then rerun the command above with `after.txt` as the output file.
 
 Stop the application first: its stale-order job and connection pool disturb the timings. The stale section first `UPDATE`s 1,000 `DELIVERED` orders to `PLACED` so the plan has rows to find; that runs inside a transaction that is rolled back, so the data is unchanged.
+
+`perf/explain/restaurants-paging.sql` does the same for `GET /api/v1/restaurants`: Hibernate's first-page, last-page and count statements plus a keyset equivalent, on the real rows and again on 100,000 synthetic restaurants inserted in a transaction that is rolled back. Stop the application first here too.
+
+```bash
+mkdir -p perf/explain/out && docker exec -i restaurant-postgres psql -U postgres -d restaurant_perf -v ON_ERROR_STOP=1 < perf/explain/restaurants-paging.sql > perf/explain/out/restaurants-paging.txt
+```
+
+The HTTP side, with the application running (the endpoint is public, so no token); run it twice and keep the second:
+
+```bash
+for p in 0 1; do for i in $(seq 100); do curl -s -o /dev/null -w '%{time_total}\n' "http://localhost:8080/api/v1/restaurants?size=50&page=$p"; done | awk '{s+=$1} END {printf "page %s mean %.1f ms\n", '"$p"', s/NR*1000}'; done
+```
 
 ## Reset
 
