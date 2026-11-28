@@ -1,0 +1,20 @@
+# Mentorship tasks
+
+Umbrella: [upstream #132](https://github.com/msmohammed0077-cmd/mentorship-restaurant/issues/132).
+
+## ✅ Testcontainers repository tests
+
+- PR: [G0maa#1](https://github.com/G0maa/mentorship-restaurant/pull/1) (replaces [upstream #129](https://github.com/msmohammed0077-cmd/mentorship-restaurant/pull/129))
+- Design: [repository-integration-tests](./designs/2026-11-28-repository-integration-tests-design.md)
+- Container: [`PostgresContainerConfig`](../src/test/java/com/mentorship/restaurant/support/PostgresContainerConfig.java)
+- Tests: [`MenuRepositoryTest`](../src/test/java/com/mentorship/restaurant/restaurant/repository/MenuRepositoryTest.java), [`MenuItemRepositoryTest`](../src/test/java/com/mentorship/restaurant/restaurant/repository/MenuItemRepositoryTest.java)
+- Dependencies: [`pom.xml`](../pom.xml)
+
+## ⏳ Performance
+
+Design: [performance-tasks](./designs/2026-11-28-performance-tasks-design.md). PRs are stacked, each on the previous one, and reviewed together.
+
+1. Actuator — [#135](https://github.com/msmohammed0077-cmd/mentorship-restaurant/issues/135) — ⏳ PR [G0maa#3](https://github.com/G0maa/mentorship-restaurant/pull/3) · [ActuatorEndpointTest](../src/test/java/com/mentorship/restaurant/config/ActuatorEndpointTest.java) · [RESULTS.md § Actuator](../perf/RESULTS.md#actuator-135)
+2. Seed + JMeter load test — [#133](https://github.com/msmohammed0077-cmd/mentorship-restaurant/issues/133)
+3. Query performance — [#134](https://github.com/msmohammed0077-cmd/mentorship-restaurant/issues/134)
+4. Restaurant dashboard (CompletableFuture) — [#137](https://github.com/msmohammed0077-cmd/mentorship-restaurant/issues/137)

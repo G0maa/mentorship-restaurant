@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @AutoConfigureRestTestClient
 class BearerTokenEndpointTest {
 
-  private static final String HEALTH = "/api/v1/health";
+  private static final String HEALTH = "/actuator/health";
   private static final String PROBE = "/api/v1/token-check";
   private static final UUID USER = JwtTestSupport.ADMIN;
 

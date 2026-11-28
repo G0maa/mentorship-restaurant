@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -109,6 +110,13 @@ public class GlobalExceptionHandler {
         exception.getClass().getSimpleName());
     return buildResponse(
         HttpStatus.BAD_REQUEST, "Request body is malformed", request.getRequestURI());
+  }
+
+  /** No handler for the path. Without this the catch-all below would make it a 500. */
+  @ExceptionHandler(NoResourceFoundException.class)
+  public ResponseEntity<ApiErrorResponse> handleNoResource(
+      NoResourceFoundException exception, HttpServletRequest request) {
+    return buildResponse(HttpStatus.NOT_FOUND, "Not found", request.getRequestURI());
   }
 
   /**

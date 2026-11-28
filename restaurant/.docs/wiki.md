@@ -35,6 +35,7 @@ Directory where all Foodie documentation lives. This is the entry point — star
 
 ## Project Management
 - Status / ownership / sprints live in GitHub Projects.
+- [Mentorship tasks](./mentorship-tasks.md) — done and upcoming, with links to PRs and files.
 
 ## Notes
 1. Structure is subject to change.

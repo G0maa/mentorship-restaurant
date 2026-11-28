@@ -45,7 +45,6 @@ class EndpointAuthorizationTest {
   /** Endpoints reachable without a token (SecurityConfig); Swagger and /error are not ours. */
   private static final Set<String> PUBLIC =
       Set.of(
-          "GET /api/v1/health",
           "GET /api/v1/restaurants",
           "GET /api/v1/restaurants/{restaurantId}",
           "GET /api/v1/restaurants/{restaurantId}/menu");
