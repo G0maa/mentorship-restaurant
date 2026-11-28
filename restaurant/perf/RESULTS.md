@@ -193,3 +193,19 @@ Limit  (actual time=0.008..0.132 rows=50 loops=1)
 Execution Time: 0.146 ms
 ```
 </details>
+
+### Insert batching
+
+**Finding:** create-order's inserts are not batched, and cannot be while the ids are identity columns. Hibernate's user guide (*Identifiers → Using IDENTITY columns*): "Hibernate will not be able to batch INSERT statements for the entities using the IDENTITY generation." It needs each row's generated id before it can insert the rows that reference it. `Order`, `OrderItem`, `OrderStatusHistory` and the payment `Transaction` all use `GenerationType.IDENTITY`, and `hibernate.jdbc.batch_size` is not set.
+
+**Evidence:** one order placed by hand on `restaurant_perf` as `loadtest-1@example.com`, two lines of restaurant 4 in the cart, cash on delivery, application started with `SPRING_JPA_SHOW_SQL=true`. Its inserts, in order:
+
+```text
+insert into orders (address_id, order_created_at, customer_id, customer_note, order_prep_time_minutes, order_rejection_note, order_rejection_reason, restaurant_id, order_status, order_total) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+insert into order_items (order_item_name, order_item_price, menu_item_id, order_id, order_item_quantity) values (?, ?, ?, ?, ?)
+insert into order_items (order_item_name, order_item_price, menu_item_id, order_id, order_item_quantity) values (?, ?, ?, ?, ?)
+```
+
+`OrderFinalizer` saves the `Order`, and `CascadeType.ALL` carries its items and its payment transaction with it. So an order with N lines issues 1 + N separate `INSERT`s, plus one for a card payment's transaction; no status-history row is written on create.
+
+**The fix and its price:** `SEQUENCE` ids with a pooled optimizer (`allocationSize` 50) plus `hibernate.jdbc.batch_size` would send the N item inserts as one batch. That takes a migration turning every identity column of these tables into a sequence, and it saves N − 1 round trips per order: under a millisecond locally at the seed's three lines per order. **No change.**
