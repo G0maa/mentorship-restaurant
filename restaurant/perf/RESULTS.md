@@ -43,7 +43,7 @@ No request failed. That says nothing yet about lost stock updates: stock is 1,00
 | `POST /api/v1/orders` | 1000 | 449 ms | 2218 ms |
 | `GET /api/v1/orders` | 1000 | 355 ms | 1831 ms |
 
-`hikaricp.connections.active` peaked at **10**, which is the default pool size, and `hikaricp.connections.pending` at **189**. So the pool is the bottleneck: at peak, nearly 200 requests were waiting for a connection rather than working. In a 5-thread trial run the same endpoints averaged 17–26 ms (add to cart 17 ms, place order 26 ms, order history 17 ms). Order history reads one customer's few orders through the existing `(customer_id, order_created_at)` index, so its 355 ms is waiting for a connection, not the million-row table. [Connection pool size](#connection-pool-size) later found that a bigger pool fills just as fast and does not help at this load: the queue is for the shared CPU, and the pool is only where it shows.
+`hikaricp.connections.active` peaked at **10**, which is the default pool size, and `hikaricp.connections.pending` at **189**. So the pool is the bottleneck: at peak, nearly 200 requests were waiting for a connection rather than working. In a 5-thread trial run the same endpoints averaged 17–26 ms (add to cart 17 ms, place order 26 ms, order history 17 ms). Order history reads one customer's few orders through the existing `(customer_id, order_created_at)` index, so its 355 ms is waiting for a connection, not the million-row table. [Connection pool size](#connection-pool-size) later found that a bigger pool fills just as fast and does not help at this load: the queue most likely reflects the CPU the whole stack shares (not sampled), and the pool is only where it shows.
 
 ## Indexes and query config (#134)
 
@@ -160,7 +160,7 @@ JMeter's report of the one-thread parallel run: [`perf/reports/dashboard.pdf`](r
 | 100,103 | Count | Parallel Seq Scan, hash join | 35 ms | hit 2,648 |
 | 100,103 | Keyset last page | Index Scan `restaurants_pkey` | 0.15 ms | hit 303 |
 
-**Over HTTP** (application up, no token, 100 requests each, second of two runs): page 0 at size 50 averages 4.5 ms, page 1 (the deepest at this volume) 4.3 ms.
+**Over HTTP** (application up, no token, 100 requests each, second of two runs): page 0 at size 50 averages 4.5 ms, page 1 (the deepest full page at this volume, so it also pays the count) 4.3 ms.
 
 **Reading:** at the real volume the last page and the count take well under the 10 ms threshold, so offset paging stays. At 100k restaurants offset paging degrades as expected: the last page sorts every row (spilling to disk) to throw away 100,050 of them, and a full page also pays a 35 ms count (Spring Data skips the count only on a partial last page). Keyset paging would keep the deep page at index cost, but it drops `page.number`, `total_pages` and `total_elements` from the public response, which `ListRestaurantsEndpointTest` pins, and a catalogue of 100k restaurants is not this application's scale. If it ever is, keyset is the fix. Hibernate joins `users` twice (once for the soft-delete filter, once for the entity graph); the planner handles both as cheap joins, so it is noted, not changed.
 
@@ -221,6 +221,6 @@ insert into order_items (order_item_name, order_item_price, menu_item_id, order_
 | 20 | 804 / 1549 | 680 / 1419 | 528 / 1219 | 0% | 20 | 176 |
 | 10 (repeat) | 766 / 1322 | 698 / 1326 | 571 / 1149 | 0% | 10 | 189 |
 
-**Reading:** the two 10-connection runs differ by 175 ms on add to cart, more than any pool size moved it. Against the worse of them, 20 connections cut add to cart by 15% and place order by 9%, and against the better one 20 is slower on add to cart. Every size filled its pool and still left 176–189 requests waiting. So the pool is not the limit at this load: the CPU that Postgres, Keycloak, the application and JMeter share is, and more connections only move the queue from Hikari into Postgres.
+**Reading:** the two 10-connection runs differ by 175 ms on add to cart, more than any pool size moved it. Against the worse of them, 20 connections cut add to cart by 15% and place order by 9%, and against the better one 20 is slower on add to cart. Every size filled its pool and still left 176–189 requests waiting. So the pool is not the limit at this load. The likeliest limit is the CPU that Postgres, Keycloak, the application and JMeter share, though CPU was not sampled. More connections would then only move the queue from Hikari into Postgres. The login phase also varied (mean 984 ms in the first 10-connection run against 2,038–2,380 ms in the others), which changes how logins overlap the cart phase and may explain why the first run is the worse 10-run.
 
 **Recommendation:** keep the default of 10; nothing is changed. The bar for changing it was a ≥ 20% cut in both add-to-cart and place-order means against the worse 10-connection run, with no errors. Whatever the size, keep it at about 8 or above: the dashboard's 3-thread executor holds up to 3 connections plus its callers' overflow (4 measured in [Restaurant dashboard](#restaurant-dashboard-137)), and a smaller pool would let the dashboard crowd out carts and orders.
