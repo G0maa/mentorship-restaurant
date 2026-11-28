@@ -1,5 +1,7 @@
 # Performance tasks: Actuator, load test, query performance, dashboard
 
+**Status:** done. Implemented by G0maa#3, #4, #6, #7, #8 and #9, all merged on 2026-11-28; results in [`perf/RESULTS.md`](../../perf/RESULTS.md), progress in [mentorship-tasks](../mentorship-tasks.md).
+
 Four mentorship tasks from upstream #132 "Session 19 Tasks": #135 Spring Actuator, #133 JMeter load test, #134 Test Query Performance, #137 Enhance performance using CompletableFuture [dashboard]. The issues have no bodies; the brief came through the mentorship chat.
 
 ## Intent

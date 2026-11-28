@@ -16,6 +16,8 @@ docker compose up -d --wait postgres keycloak   # database + Keycloak (http://lo
 docker compose up                               # database + Keycloak + application
 ```
 
+Load tests, query-plan scripts and their results live in `restaurant/perf/` (`README.md` says how to run them against the seeded `restaurant_perf` database).
+
 ## Architecture
 
 The pattern is set by `CartService`. Follow it rather than inventing a new shape.
@@ -175,6 +177,8 @@ Two things that follow from testing over real HTTP:
 ```
 
 The PR that fixes the behaviour flips the assertion and deletes the comment. `grep -rn "// #82" restaurant/src/test` lists what is still open. `CreateOrderEndpointTest` is the worked example.
+
+**Read endpoints pin their query count.** `support/QueryCounter` counts the JDBC statements one request prepares (Hibernate statistics are on in the test profile). A read endpoint's test runs it with little and with more data and asserts the same fixed count, so an N+1 or an added query fails the build. `ViewCartEndpointTest` is the worked example.
 
 ## Documentation
 
