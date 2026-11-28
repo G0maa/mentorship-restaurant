@@ -18,9 +18,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * {@link MenuRepository}'s queries against the real schema, in a Testcontainers PostgreSQL. Each
- * test runs in a transaction rolled back at its end, so nothing it seeds outlives it. Pins the
- * constraint names {@code MenuService} maps to 409s, which its unit test can only mock.
+ * Pins the constraint names {@code MenuService} maps to 409s, which {@code MenuRaceTest} can only
+ * mock.
  */
 @DataJpaTest
 @Import(PostgresContainerConfig.class)

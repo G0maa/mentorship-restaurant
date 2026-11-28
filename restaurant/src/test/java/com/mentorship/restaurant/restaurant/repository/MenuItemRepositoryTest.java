@@ -20,11 +20,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * {@link MenuItemRepository}'s queries against the real schema, in a Testcontainers PostgreSQL: the
- * soft-delete filters every lookup shares and the conditional stock decrement checkout and
- * create-order rely on. Each test is rolled back at its end.
- */
 @DataJpaTest
 @Import(PostgresContainerConfig.class)
 class MenuItemRepositoryTest {
