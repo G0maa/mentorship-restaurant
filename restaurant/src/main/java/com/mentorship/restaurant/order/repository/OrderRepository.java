@@ -3,6 +3,7 @@ package com.mentorship.restaurant.order.repository;
 import com.mentorship.restaurant.order.model.entity.Order;
 import com.mentorship.restaurant.order.model.entity.OrderStatus;
 import com.mentorship.restaurant.order.model.entity.RejectionReason;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
   boolean existsByCustomer_IdAndStatusIn(Long customerId, Collection<OrderStatus> statuses);
@@ -109,4 +111,27 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
   @EntityGraph(attributePaths = {"restaurant", "transaction"})
   Window<Order> findByCustomer_IdOrderByCreatedAtDescIdDesc(
       Long customerId, ScrollPosition position, Limit limit);
+
+  @Transactional(readOnly = true)
+  @Query(
+      """
+      select o.status as status, count(o) as count
+      from Order o
+      where o.restaurant.id = :restaurantId and o.createdAt >= :from
+      group by o.status
+      """)
+  List<OrderStatusCountProjection> countByStatusForRestaurantSince(
+      @Param("restaurantId") Long restaurantId, @Param("from") OffsetDateTime from);
+
+  /** Null when no order matches. */
+  @Transactional(readOnly = true)
+  @Query(
+      """
+      select sum(o.total) from Order o
+      where o.restaurant.id = :restaurantId and o.status = :status and o.createdAt >= :from
+      """)
+  BigDecimal sumTotalForRestaurantSince(
+      @Param("restaurantId") Long restaurantId,
+      @Param("status") OrderStatus status,
+      @Param("from") OffsetDateTime from);
 }

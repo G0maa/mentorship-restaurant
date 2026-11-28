@@ -1,5 +1,6 @@
 package com.mentorship.restaurant.support;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -179,6 +180,55 @@ public abstract class RestaurantEndpointTestSupport {
       throw new IllegalStateException("Order not created for restaurant " + restaurantId);
     }
     return orderId;
+  }
+
+  /** {@link #insertOrder} with the given total and creation time, and a new customer per call. */
+  protected long insertOrderAt(
+      long restaurantId, String status, String total, OffsetDateTime createdAt) {
+    Long orderId =
+        jdbcTemplate.queryForObject(
+            """
+            WITH new_user AS (
+              INSERT INTO users (user_name, user_email, user_keycloak_id)
+              VALUES ('Sara Youssef', ?, gen_random_uuid())
+              RETURNING user_id
+            ), new_customer AS (
+              INSERT INTO customers (user_id) SELECT user_id FROM new_user
+              RETURNING customer_id
+            ), new_address AS (
+              INSERT INTO addresses (
+                customer_id, address_label, address_line, address_city, address_area,
+                address_is_default
+              )
+              SELECT customer_id, 'Home', '12 Tahrir Street', 'Cairo', 'Dokki', TRUE
+              FROM new_customer
+              RETURNING customer_id, address_id
+            )
+            INSERT INTO orders
+              (customer_id, restaurant_id, address_id, order_status, order_total, order_created_at)
+            SELECT customer_id, ?, address_id, ?, ?::numeric, ? FROM new_address
+            RETURNING order_id
+            """,
+            Long.class,
+            email("customer." + UUID.randomUUID()),
+            restaurantId,
+            status,
+            total,
+            createdAt);
+    if (orderId == null) {
+      throw new IllegalStateException("Order not created for restaurant " + restaurantId);
+    }
+    return orderId;
+  }
+
+  protected void insertRating(long orderId, int score) {
+    jdbcTemplate.update(
+        """
+        INSERT INTO order_ratings (order_id, order_rating_score, order_rating_created_at)
+        VALUES (?, ?, now())
+        """,
+        orderId,
+        score);
   }
 
   protected void softDeleteRestaurant(long restaurantId) {
