@@ -2,6 +2,21 @@
 
 What each PR of the [performance design](../.docs/designs/2026-11-28-performance-tasks-design.md) measured or changed, for the mentor to read in order.
 
+## TL;DR
+
+Everything ran on one shared 6-core machine (app, Postgres, Keycloak, JMeter), so absolute numbers are indicative; the comparisons are what count.
+
+| Area | Result | Changed? |
+|---|---|---|
+| [Actuator](#actuator-135) | `/actuator/health` public; `metrics`, `loggers`, `httpexchanges` only on local profiles, behind a token | Yes |
+| [Load test](#load-test-133) | 500 users × 2 loops, 0 errors. Login ~3 s (Keycloak password hashing on a shared CPU); add to cart / place order ~0.7 s mean, with all 10 DB connections busy and up to 189 requests waiting | Measured |
+| [Indexes](#indexes-and-query-config-134) | V19: stale-order scan 42.6 → 0.30 ms, restaurant active-order check 36 → 3.0 ms on 1M orders. SQL logged on local profiles only; slow queries (> 100 ms) logged everywhere | Yes |
+| [Query counts](#query-counts-134) | View cart ran one extra query per line (N+1); now a constant 3. Every read's count is pinned by a test | Yes |
+| [Dashboard](#restaurant-dashboard-137) | Parallel queries win for one caller (~2 ms); under 10 callers they lose on month/year, because the 3-thread pool caps the dashboard's share of connections on purpose | Yes (new endpoint) |
+| [Paging](#restaurant-list-paging) | Offset paging is < 0.2 ms at our 103 restaurants. At 100k the last page takes 123 ms against 0.15 ms with keyset; not our scale | No |
+| [Insert batching](#insert-batching) | Order inserts can't be batched while ids are IDENTITY; a sequence migration would save < 1 ms per order | No |
+| [Pool size](#connection-pool-size) | 13 or 20 connections did no better than 10 beyond run-to-run noise; the shared CPU is the likely limit | No |
+
 ## Actuator (#135)
 
 `/actuator/health` is public on every profile. It answers with the overall status only, and that status includes the database check. On the local, dev and docker profiles Actuator also exposes `metrics`, `loggers` and `httpexchanges`. They need a valid token but no permission, since they exist only on local runs. `httpexchanges` keeps the last 100 requests in memory. `env`, `heapdump` and `configprops` are never exposed: they answer 404 even to a logged-in caller.
