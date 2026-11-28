@@ -116,8 +116,8 @@ Execution Time: 3.043 ms
 | List restaurants | 1 → 5 restaurants | 2 → 2 | 2 → 2 |
 | View cart | 1 → 3 lines | 5 → 7 | 3 → 3 |
 
-Counted: JDBC statements Hibernate prepared during one request, the caller lookup included. The tests assert the count is the same for the small and the large case, and pin it.
+Counted: JDBC statements Hibernate prepared during one request, including the caller lookup on authenticated reads (list restaurants is public, so it has none). The tests assert the count is the same for the small and the large case, and pin it.
 
-View cart grew by one select per line (the menu item behind each line); an entity graph on `CartRepository.findByIdAndCustomer_Id` loads lines and menu items in one query.
+View cart grew by one select per line (the menu item behind each line); an entity graph on `CartRepository.findByIdAndCustomer_Id` loads lines and menu items in one query. Checkout reads the cart through the same method, so it gets the graph too.
 
 **Remaining:** cart writes (`clearCart`, `removeCartItems`) read the cart through other methods and were not changed. The eager `Order.transaction` costs one extra select per order read, constant per request.
